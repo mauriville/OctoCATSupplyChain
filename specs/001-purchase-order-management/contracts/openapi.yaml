@@ -1,0 +1,219 @@
+openapi: 3.1.0
+info:
+  title: OctoCAT Purchase Order API
+  version: 1.0.0
+  description: REST contract for the OctoCAT Supply Chain purchase order workflow.
+servers:
+  - url: http://localhost:3001/api
+paths:
+  /purchase-orders:
+    get:
+      summary: List purchase orders
+      parameters:
+        - in: query
+          name: status
+          schema:
+            $ref: '#/components/schemas/PurchaseOrderStatus'
+        - in: query
+          name: q
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Purchase orders returned.
+    post:
+      summary: Create a draft purchase order
+      parameters:
+        - in: header
+          name: x-user-id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DraftPurchaseOrderInput'
+      responses:
+        '201':
+          description: Draft purchase order created.
+        '400':
+          description: Validation failed.
+  /purchase-orders/{purchaseOrderId}:
+    get:
+      summary: Get purchase order details
+      parameters:
+        - $ref: '#/components/parameters/PurchaseOrderId'
+      responses:
+        '200':
+          description: Purchase order returned.
+        '404':
+          description: Purchase order not found.
+    put:
+      summary: Update a draft purchase order
+      parameters:
+        - $ref: '#/components/parameters/PurchaseOrderId'
+        - in: header
+          name: x-user-id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DraftPurchaseOrderInput'
+      responses:
+        '200':
+          description: Draft purchase order updated.
+        '400':
+          description: Validation failed.
+        '403':
+          description: Draft cannot be updated by this user.
+  /purchase-orders/{purchaseOrderId}/submit:
+    post:
+      summary: Submit a draft purchase order
+      parameters:
+        - $ref: '#/components/parameters/PurchaseOrderId'
+        - in: header
+          name: x-user-id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Purchase order submitted.
+        '400':
+          description: Submission validation failed.
+        '403':
+          description: Submission not allowed for this user.
+  /purchase-orders/{purchaseOrderId}/approve:
+    post:
+      summary: Approve a submitted purchase order
+      parameters:
+        - $ref: '#/components/parameters/PurchaseOrderId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalDecisionInput'
+      responses:
+        '200':
+          description: Purchase order approved.
+        '400':
+          description: Approval request invalid.
+        '403':
+          description: Approval not allowed.
+  /purchase-orders/{purchaseOrderId}/reject:
+    post:
+      summary: Reject a submitted purchase order
+      parameters:
+        - $ref: '#/components/parameters/PurchaseOrderId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/ApprovalDecisionInput'
+                - type: object
+                  required:
+                    - reason
+      responses:
+        '200':
+          description: Purchase order rejected to draft.
+        '400':
+          description: Rejection request invalid.
+        '403':
+          description: Rejection not allowed.
+  /purchase-orders/{purchaseOrderId}/cancel:
+    post:
+      summary: Cancel an eligible purchase order
+      parameters:
+        - $ref: '#/components/parameters/PurchaseOrderId'
+      responses:
+        '200':
+          description: Purchase order cancelled.
+        '400':
+          description: Cancellation not allowed.
+  /purchase-orders/{purchaseOrderId}/fulfill:
+    post:
+      summary: Mark an approved purchase order fulfilled
+      parameters:
+        - $ref: '#/components/parameters/PurchaseOrderId'
+      responses:
+        '200':
+          description: Purchase order fulfilled.
+        '400':
+          description: Fulfillment not allowed.
+  /suppliers:
+    get:
+      summary: List suppliers
+      responses:
+        '200':
+          description: Suppliers returned.
+  /products:
+    get:
+      summary: List products
+      responses:
+        '200':
+          description: Products returned.
+  /notifications:
+    get:
+      summary: List simulated supplier notifications
+      responses:
+        '200':
+          description: Notifications returned.
+components:
+  parameters:
+    PurchaseOrderId:
+      in: path
+      name: purchaseOrderId
+      required: true
+      schema:
+        type: string
+  schemas:
+    PurchaseOrderStatus:
+      type: string
+      enum: [Draft, Submitted, Approved, Fulfilled, Cancelled]
+    DraftPurchaseOrderInput:
+      type: object
+      properties:
+        supplierId:
+          type: string
+          nullable: true
+        expectedDeliveryDate:
+          type: string
+          format: date
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DraftPurchaseOrderLineItemInput'
+    DraftPurchaseOrderLineItemInput:
+      type: object
+      properties:
+        productId:
+          type: string
+          nullable: true
+        quantity:
+          type: number
+          nullable: true
+        expectedUnitPrice:
+          type: number
+          nullable: true
+    ApprovalDecisionInput:
+      type: object
+      required:
+        - userId
+      properties:
+        userId:
+          type: string
+        reason:
+          type: string
